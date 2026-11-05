@@ -579,7 +579,7 @@ See the [complete code](examples/openai/example.rb)
 Generate a model
 
 ```sh
-rails generate model Document content:text embedding:bit{1536}
+rails generate model Document content:text embedding:bit{2048}
 rails db:migrate
 ```
 
@@ -602,7 +602,7 @@ def embed(input, input_type)
   }
   data = {
     texts: input,
-    model: "embed-v4.0",
+    model: "embed-v5.0-pro",
     input_type: input_type,
     embedding_types: ["ubinary"]
   }

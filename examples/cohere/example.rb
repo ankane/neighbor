@@ -11,7 +11,7 @@ ActiveRecord::Schema.define do
 
   create_table :documents, force: true do |t|
     t.text :content
-    t.bit :embedding, limit: 1536
+    t.bit :embedding, limit: 2048
   end
 end
 
@@ -28,7 +28,7 @@ def embed(input, input_type)
   }
   data = {
     texts: input,
-    model: "embed-v4.0",
+    model: "embed-v5.0-pro",
     input_type: input_type,
     embedding_types: ["ubinary"]
   }
