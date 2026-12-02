@@ -503,6 +503,7 @@ Item.where(id: [2, 3]).where("embedding MATCH ?", [1, 2, 3].to_s).where(k: 5).or
 
 - [Embeddings](#openai-embeddings) with OpenAI
 - [Binary embeddings](#cohere-embeddings) with Cohere
+- [Embeddings](#assetfeed-embeddings) with AssetFeed
 - [Sentence embeddings](#sentence-embeddings) with Informers
 - [Hybrid search](#hybrid-search) with Informers
 - [Sparse search](#sparse-search) with Transformers.rb
@@ -647,6 +648,79 @@ Document.nearest_neighbors(:embedding, query_embedding, distance: "hamming").fir
 ```
 
 See the [complete code](examples/cohere/example.rb)
+
+### AssetFeed Embeddings
+
+Generate a model
+
+```sh
+rails generate model Document content:text embedding:vector{1024}
+rails db:migrate
+```
+
+And add `has_neighbors`
+
+```ruby
+class Document < ApplicationRecord
+  has_neighbors :embedding
+end
+```
+
+Create a method to call the [embeddings API](https://assetfeed.com/models/embeddings/api). An API key comes from the [AssetFeed dashboard](https://assetfeed.com/api-keys), and the API takes up to 64 inputs per request.
+
+```ruby
+def embed(input, input_type)
+  url = "https://api.assetfeed.com/api/v1/models/embeddings"
+  headers = {
+    "Authorization" => "Bearer #{ENV.fetch("ASSETFEED_API_KEY")}",
+    "Content-Type" => "application/json"
+  }
+  data = {
+    input: input,
+    model: "assetfeed/assetfeed-embed-v1",
+    input_type: input_type
+  }
+
+  response = Net::HTTP.post(URI(url), data.to_json, headers).tap(&:value)
+  JSON.parse(response.body)["data"].map { |v| v["embedding"] }
+end
+```
+
+Pass your input
+
+```ruby
+input = [
+  "The dog is barking",
+  "The cat is purring",
+  "The bear is growling"
+]
+embeddings = embed(input, "document")
+```
+
+Store the embeddings
+
+```ruby
+documents = []
+input.zip(embeddings) do |content, embedding|
+  documents << {content: content, embedding: embedding}
+end
+Document.insert_all!(documents)
+```
+
+Embed the search query
+
+```ruby
+query = "forest"
+query_embedding = embed([query], "query")[0]
+```
+
+And search for similar documents
+
+```ruby
+Document.nearest_neighbors(:embedding, query_embedding, distance: "cosine").first(5).map(&:content)
+```
+
+See the [complete code](examples/assetfeed/example.rb)
 
 ### Sentence Embeddings
 
