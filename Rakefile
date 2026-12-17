@@ -35,7 +35,7 @@ end
 
 task :test do
   [:postgresql, :sqlite, :sqlitevec, :mariadb, :mysql].each do |adapter|
-    next if adapter == :sqlitevec && RUBY_ENGINE == "truffleruby"
+    next if adapter == :sqlitevec && (RUBY_ENGINE == "truffleruby" || RUBY_PLATFORM == "aarch64-linux")
     puts "Using #{adapter}"
     Rake::Task["test:#{adapter}"].invoke
   end
