@@ -47,14 +47,15 @@ module Neighbor
             next if value.nil?
 
             column_info = self.class.columns_hash[k.to_s]
-            dimensions = v[:dimensions]
-            dimensions ||= column_info&.limit unless column_info&.type == :binary
-            type = v[:type] || Utils.type(adapter, column_info&.type)
+            # names must differ from outer scope for thread safety
+            dim = v[:dimensions]
+            dim ||= column_info&.limit unless column_info&.type == :binary
+            ty = v[:type] || Utils.type(adapter, column_info&.type)
 
-            if !Neighbor::Utils.validate_dimensions(value, type, dimensions, adapter).nil?
-              errors.add(k, "must have #{dimensions} dimensions")
+            if !Neighbor::Utils.validate_dimensions(value, ty, dim, adapter).nil?
+              errors.add(k, "must have #{dim} dimensions")
             end
-            if !Neighbor::Utils.validate_finite(value, type)
+            if !Neighbor::Utils.validate_finite(value, ty)
               errors.add(k, "must have finite values")
             end
           end
@@ -64,9 +65,10 @@ module Neighbor
           attribute_name = attribute_name.to_sym
           options = neighbor_attributes[attribute_name]
           raise ArgumentError, "Invalid attribute" unless options
-          normalize = options[:normalize]
-          dimensions = options[:dimensions]
-          type = options[:type]
+          # names must differ from outer scope for thread safety
+          norm = options[:normalize]
+          dim = options[:dimensions]
+          ty = options[:type]
 
           return none if vector.nil?
 
@@ -76,7 +78,7 @@ module Neighbor
           column_type = column_info&.type
 
           adapter = Neighbor::Utils.adapter(klass)
-          if type && adapter != :sqlite
+          if ty && adapter != :sqlite
             raise ArgumentError, "type only works with SQLite"
           end
 
@@ -85,15 +87,15 @@ module Neighbor
 
           # ensure normalize set (can be true or false)
           normalize_required = Utils.normalize_required?(adapter, column_type)
-          if distance == "cosine" && normalize_required && normalize.nil?
+          if distance == "cosine" && normalize_required && norm.nil?
             raise Neighbor::Error, "Set normalize for cosine distance with cube"
           end
 
           column_attribute = klass.type_for_attribute(attribute_name)
           vector = column_attribute.cast(vector)
-          dimensions ||= column_info&.limit unless column_info&.type == :binary
-          Neighbor::Utils.validate(vector, dimensions: dimensions, type: type || Utils.type(adapter, column_info&.type), adapter: adapter)
-          vector = Neighbor::Utils.normalize(vector, column_info: column_info) if normalize
+          dim ||= column_info&.limit unless column_info&.type == :binary
+          Neighbor::Utils.validate(vector, dimensions: dim, type: ty || Utils.type(adapter, column_info&.type), adapter: adapter)
+          vector = Neighbor::Utils.normalize(vector, column_info: column_info) if norm
 
           quoted_attribute = nil
           query = nil
@@ -109,7 +111,7 @@ module Neighbor
 
             case precision.to_s
             when "half"
-              cast_dimensions = dimensions || column_info&.limit
+              cast_dimensions = dim || column_info&.limit
               raise ArgumentError, "Unknown dimensions" unless cast_dimensions
               quoted_attribute += "::halfvec(#{connection_pool.with_connection { |c| c.quote(cast_dimensions.to_i) }})"
             else
@@ -117,7 +119,7 @@ module Neighbor
             end
           end
 
-          order = Utils.order(adapter, type, operator, quoted_attribute, query)
+          order = Utils.order(adapter, ty, operator, quoted_attribute, query)
 
           # https://stats.stackexchange.com/questions/146221/is-cosine-similarity-identical-to-l2-normalized-euclidean-distance
           # with normalized vectors:

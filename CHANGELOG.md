@@ -1,3 +1,7 @@
+## 1.2.1 (unreleased)
+
+- Fixed thread-safety issue with validations
+
 ## 1.2.0 (2026-06-04)
 
 - Added `threshold` option
