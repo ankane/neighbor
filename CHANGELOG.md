@@ -1,4 +1,4 @@
-## 1.2.1 (unreleased)
+## 1.2.1 (2026-12-18)
 
 - Fixed thread-safety issue with validations
 
